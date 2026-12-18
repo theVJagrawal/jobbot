@@ -1,0 +1,50 @@
+name: jobbot
+
+on:
+  schedule:
+    # Every 30 minutes (UTC). Off the :00 / :30 marks because GitHub delays
+    # runs scheduled at the top of the hour the most.
+    - cron: "7,37 * * * *"
+  workflow_dispatch: {}   # "Run workflow" button for manual runs
+
+permissions:
+  contents: write         # needed to commit data/seen_jobs.json back
+
+concurrency:
+  group: jobbot           # never run two at once
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: pip install -r requirements.txt
+
+      - name: Fetch, filter, email
+        env:
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          EMAIL_TO: ${{ secrets.EMAIL_TO }}
+        run: python -m jobbot
+
+      - name: Save seen jobs
+        run: |
+          git config user.name "jobbot"
+          git config user.email "jobbot@users.noreply.github.com"
+          git add data/seen_jobs.json
+          if git diff --cached --quiet; then
+            echo "no state change"
+          else
+            git commit -m "jobbot: update seen jobs [skip ci]"
+            git pull --rebase --autostash
+            git push
+          fi

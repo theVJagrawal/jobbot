@@ -1,0 +1,5 @@
+requests>=2.31
+beautifulsoup4>=4.12
+PyYAML>=6.0
+tzdata>=2024.1      # timezone data; Windows Python doesn't ship it
+pytest>=8.0
